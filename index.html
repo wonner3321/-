@@ -1,1 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LifeOS System - 个人进化终端</title>
+    <!-- React & Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* --- 基础设置 --- */
+        body { 
+            font-family: 'Inter', 'Microsoft YaHei', sans-serif; 
+            overflow-x: hidden;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+        
+        /* --- 字体 --- */
+        .font-tech { font-family: 'Courier New', Courier, monospace; }
 
+        /* --- 滚动条 --- */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.4); border-radius: 3px; }
+
+        /* --- 动画 --- */
+        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes slide-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-soft { 0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.4); } 50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); } }
+
+
+        /* --- 主题 1: 未来风 (Future) --- */
+        .theme-future {
+            background: #0f172a; /* Slate-900 */
+            color: #e2e8f0; /* Slate-200 */
+        }
+        .theme-future .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        .theme-future .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4);
+        }
+        .theme-future .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .theme-future .input {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .theme-future .highlight-text {
+            background: linear-gradient(to right, #22d3ee, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* --- 主题 2: 神盾局 (SHIELD) --- */
+        .theme-shield {
+            background-color: #000000;
+            color: #0ea5e9;
+            background-image: 
+                linear-gradient(rgba(14, 165, 233, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 165, 233, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+        .theme-shield .card {
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid #0ea5e9;
+            box-shadow: 0 0 10px rgba(14, 165, 233, 0.2);
+        }
+        .theme-shield .btn-primary {
+            background: rgba(14, 165, 233, 0.15);
+            border: 1px solid #0ea5e9;
+            color: #38bdf8;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+        .theme-shield .btn-primary:hover {
+            background: #0ea5e9;
+            color: black;
+            box-shadow: 0 0 15px #0ea5e9;
+        }
+        .theme-shield .input {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #1e293b;
+            color: #0ea5e9;
+            font-family: 'Courier New', monospace;
+        }
+        .theme-shield .input:focus {
+            border-color: #0ea5e9;
+            box-shadow: 0 0 10px rgba(14, 165, 233, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 工具库 ---
+
+        // 复制整个 HTML 源代码到剪贴板的工具函数
+        const copyHtmlSource = (successCallback, failureCallback) => {
+            const code = document.documentElement.outerHTML;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code)
+                    .then(successCallback)
+                    .catch(failureCallback);
+            } else {
+                // Fallback for iFrame restrictions
+                const textarea = document.createElement('textarea');
+                textarea.value = code;
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    // Deprecated but serves as a fallback
+                    document.execCommand('copy'); 
+                    successCallback();
+                } catch (err) {
+                    failureCallback();
+                }
+                document.body.removeChild(textarea);
+            }
+        };
+
+        // 模拟数据库 (Local Storage) - 用于在单文件环境中存储用户数据
+        const DB = {
+            get: (key) => JSON.parse(localStorage.getItem(`lifeos_${key}`) || 'null'),
+            set: (key, val) => localStorage.setItem(`lifeos_${key}`, JSON.stringify(val)),
+            login: (id, pass) => {
+                return new Promise((resolve, reject) => {
+                    setTimeout(() => {
+                        if(!id || !pass) return reject("ID 或密码不能为空");
+                        const users = DB.get('users') || {};
+                        if(users[id] && users[id].pass === pass) {
+                            DB.set('current_user', { id });
+                            resolve({ id });
+                        } else {
+                            reject("特工 ID 或通行口令错误");
+                        }
+                    }, 500);
+                });
+            },
+            register: (id, pass) => {
+                return new Promise((resolve, reject) => {
+                    setTimeout(() => {
+                        if(!id || !pass) return reject("ID 或密码不能为空");
+                        const users = DB.get('users') || {};
+                        if(users[id]) return reject("该特工 ID 已被注册");
+                        users[id] = { pass, data: {} };
+                        DB.set('users', users);
+                        DB.set('current_user', { id });
+                        resolve({ id });
+                    }, 500);
+                });
+            },
+            getUserData: (uid) => {
+                const users = DB.get('users') || {};
+                return users[uid]?.data || {};
+            },
+            saveUserData: (uid, key, value) => {
+                const users = DB.get('users') || {};
+                if(!users[uid]) {
+                    users[uid] = { pass: null, data: {} }; 
+                }
+                users[uid].data = { ...users[uid].data, [key]: value };
+                DB.set('users', users);
+            }
+        };
+
+        // 音效系统
+        const SFX = {
+            ctx: null,
+            enabled: true,
+            init: () => {
+                if(!SFX.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    SFX.ctx = new AudioContext();
+                }
+            },
+            play: (type) => {
+                if(!SFX.enabled) return;
+                SFX.init();
+                const t = SFX.ctx.currentTime;
+                const osc = SFX.ctx.createOscillator();
+                const gain = SFX.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(SFX.ctx.destination);
+
+                if(type === 'click') {
+                    osc.type = 'sine'; 
+                    osc.frequency.setValueAtTime(400, t);
+                    gain.gain.setValueAtTime(0.05, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+                    osc.start(t); osc.stop(t + 0.1);
+                } else if(type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, t);
+                    osc.frequency.linearRampToValueAtTime(600, t + 0.1);
+                    gain.gain.setValueAtTime(0.05, t);
+                    gain.gain.linearRampToValueAtTime(0, t + 0.3);
+                    osc.start(t); osc.stop(t + 0.3);
+                }
+            }
+        };
+
+        // 图标组件
+        const Icon = ({ name, className }) => {
+            const ref = useRef(null);
+            useEffect(() => {
+                if (window.lucide && ref.current) {
+                    ref.current.innerHTML = `<i data-lucide="${name}"></i>`;
+                    window.lucide.createIcons({ root: ref.current, attrs: {class: className} });
+                }
+            }, [name, className]);
+            return <span ref={ref} className="inline-flex" />;
+        };
+
+        // 语音合成 (TTS)
+        const speak = (text, lang = 'en-US', rate = 1.0) => {
+            // 确保在发音前停止所有正在进行的发音
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = lang;
+                u.rate = rate;
+                window.speechSynthesis.speak(u);
+            } else {
+                console.warn("Speech Synthesis Not Supported");
+            }
+        };
+
+        // 词库 (增加土木工程和日常词汇，并使用简体中文释义)
+        const VOCAB_DATA = [
+            // --- 土木工程 (Civil Engineering) ---
+            { word: "Reinforcement", ipa: "/ˌriːɪnˈfɔːrsmənt/", type: "土木", mean: "钢筋 / 加固", sentence: "Steel reinforcement makes concrete stronger.", lyrics: "Hold it tight like law enforcement." },
+            { word: "Aggregate", ipa: "/ˈæɡrɪɡət/", type: "土木", mean: "骨料 (沙石)", sentence: "Aggregate is mixed with cement and water.", lyrics: "Sand and stone, together grown." },
+            { word: "Cantilever", ipa: "/ˈkæntɪliːvər/", type: "土木", mean: "悬臂", sentence: "The balcony is a cantilever structure.", lyrics: "Sticking out with no support." },
+            { word: "Beam", ipa: "/biːm/", type: "土木", mean: "梁", sentence: "The beam supports the roof load.", lyrics: "Horizontal load bearer." },
+            { word: "Foundation", ipa: "/faʊnˈdeɪʃn/", type: "土木", mean: "地基", sentence: "A strong foundation is key.", lyrics: "Deep inside the earth it lies." },
+            { word: "Substructure", ipa: "/ˈsʌbstrʌktʃər/", type: "土木", mean: "下部结构", sentence: "The substructure transmits loads to the foundation.", lyrics: "Hidden part, bears the weight." },
+            { word: "Superstructure", ipa: "/ˈsuːpərˌstrʌktʃər/", type: "土木", mean: "上部结构", sentence: "The superstructure is the visible part above ground.", lyrics: "Visible blocks reaching high." },
+            { word: "Stress", ipa: "/stres/", type: "土木", mean: "应力", sentence: "Engineers calculate the stress on the bridge components.", lyrics: "Force divided by the area." },
+            { word: "Strain", ipa: "/streɪn/", type: "土木", mean: "应变", sentence: "Strain is the deformation caused by stress.", lyrics: "Shape change, feeling the push." },
+            
+            // --- 日常/沟通 (Daily/Communication) ---
+            { word: "Sustainability", ipa: "/səˌsteɪnəˈbɪləti/", type: "日常", mean: "可持续性", sentence: "We focus on environmental sustainability.", lyrics: "Green and clean for future days." },
+            { word: "Resilience", ipa: "/rɪˈzɪliəns/", type: "日常", mean: "韧性", sentence: "Resilience helps you recover from failure.", lyrics: "Bounce back up when you fall down." },
+            { word: "Ubiquitous", ipa: "/juːˈbɪkwɪtəs/", type: "日常", mean: "无处不在", sentence: "Smartphones are ubiquitous now.", lyrics: "Here and there and everywhere." },
+            { word: "Integrity", ipa: "/ɪnˈteɡrəti/", type: "日常", mean: "正直/完整", sentence: "He is a man of integrity.", lyrics: "Doing right when no one sees." },
+            { word: "Innovation", ipa: "/ˌɪnəˈveɪʃn/", type: "日常", mean: "创新", sentence: "Innovation drives progress.", lyrics: "New ideas taking flight." },
+            { word: "Paradigm", ipa: "/ˈpærədaɪm/", type: "日常", mean: "范式/模型", sentence: "The industry is shifting to a new operating paradigm.", lyrics: "New model sets the style." },
+            { word: "Synergy", ipa: "/ˈsɪnərdʒi/", type: "日常", mean: "协同作用", sentence: "Teamwork creates synergy that benefits everyone.", lyrics: "Together, much more we achieve." },
+            { word: "Disseminate", ipa: "/dɪˈsɛmɪneɪt/", type: "日常", mean: "传播/散布", sentence: "Please disseminate this information widely.", lyrics: "Spread the news all around." }
+        ];
+
+        // --- 模态框组件 (替换 confirm()) ---
+        const ConfirmModal = ({ action, onConfirm, onCancel }) => {
+            if (!action) return null;
+
+            const messages = {
+                'delete_habit': '确定要永久删除此任务吗？此操作不可撤销。',
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/70 z-[100] flex items-center justify-center p-4">
+                    <div className="card w-80 p-6 rounded-xl animate-[slide-up_0.3s]">
+                        <h3 className="text-xl font-bold mb-4 text-red-400">确认操作</h3>
+                        <p className="text-sm mb-6 text-gray-300">{messages[action.type]}</p>
+                        <div className="flex justify-end gap-3">
+                            <button onClick={onCancel} className="btn-secondary px-4 py-2 rounded-lg text-sm">取消</button>
+                            <button onClick={onConfirm} className="btn-primary bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm">确定删除</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // --- 可折叠组件 ---
+        const CollapsibleSection = ({ title, children, theme }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const isShield = theme === 'shield';
+            const iconColor = isShield ? 'text-blue-400' : 'text-indigo-400';
+            
+            return (
+                <div className={`p-4 rounded-xl transition-all border ${isShield ? 'bg-blue-900/10 border-blue-800/50' : 'bg-slate-700/30 border-slate-600/50'}`}>
+                    <button 
+                        className="w-full flex justify-between items-center text-left text-lg font-bold"
+                        onClick={() => {setIsOpen(!isOpen); SFX.play('click');}}
+                    >
+                        <div className="flex items-center gap-3">
+                            <Icon name={isOpen ? "chevrons-up" : "chevrons-down"} className={`w-5 h-5 ${iconColor}`} />
+                            <span>{title}</span>
+                        </div>
+                        <Icon name={isOpen ? "minus" : "plus"} className={`w-5 h-5 opacity-70`} />
+                    </button>
+                    {isOpen && (
+                        <div className="pt-4 mt-2 border-t border-gray-600 animate-[slide-up_0.3s] text-sm">
+                            {children}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- 登录界面组件 (修复缺失的组件) ---
+        const LoginScreen = ({ loadUser, theme }) => {
+            const [userId, setUserId] = useState('');
+            const [password, setPassword] = useState('');
+            const [isLoginMode, setIsLoginMode] = useState(true);
+            const [message, setMessage] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const isShield = theme === 'shield';
+            
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setMessage('');
+                SFX.play('click');
+                try {
+                    const result = isLoginMode 
+                        ? await DB.login(userId, password)
+                        : await DB.register(userId, password);
+
+                    if (result && result.id) {
+                        setMessage(`欢迎回来, 特工 ${result.id}!`);
+                        SFX.play('success');
+                        // 延迟加载以显示成功消息
+                        setTimeout(() => loadUser(result.id), 1000);
+                    }
+                } catch (error) {
+                    setMessage(error);
+                } finally {
+                    // 当登录成功后，不会执行到这里，因为会跳转到主界面
+                    if(!message.includes('欢迎')) setLoading(false); 
+                }
+            };
+
+            return (
+                <div className={`min-h-screen flex items-center justify-center p-4 transition-all duration-500 ${isShield ? 'theme-shield' : 'theme-future'}`}>
+                    <div className="card w-full max-w-sm p-8 rounded-xl shadow-2xl animate-[slide-up_0.5s]">
+                        <div className="text-center mb-6">
+                            <Icon name={isShield ? "shield-half" : "layout-grid"} className={`w-12 h-12 mx-auto mb-3 ${isShield ? 'text-blue-400' : 'text-indigo-400'}`} />
+                            <h2 className={`text-3xl font-bold ${isShield ? 'font-tech uppercase text-blue-300' : 'highlight-text'}`}>
+                                {isLoginMode ? '系统登录' : '新特工注册'}
+                            </h2>
+                            <p className="text-sm opacity-60 mt-2">LifeOS 访问终端</p>
+                        </div>
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <input 
+                                type="text" 
+                                placeholder="特工 ID (Username)" 
+                                value={userId} 
+                                onChange={(e) => {setUserId(e.target.value); setMessage('');}}
+                                className="input w-full p-3 rounded-lg text-sm"
+                                required
+                            />
+                            <input 
+                                type="password" 
+                                placeholder="通行口令 (Password)" 
+                                value={password} 
+                                onChange={(e) => {setPassword(e.target.value); setMessage('');}}
+                                className="input w-full p-3 rounded-lg text-sm"
+                                required
+                            />
+                            <button 
+                                type="submit" 
+                                className="btn-primary w-full p-3 rounded-lg font-bold transition-all duration-200"
+                                disabled={loading}
+                            >
+                                {loading ? '正在验证...' : (isLoginMode ? '登录系统' : '注册并登录')}
+                            </button>
+                        </form>
+                        
+                        {message && (
+                            <p className={`text-center text-sm mt-4 ${message.includes('错误') ? 'text-red-400' : 'text-green-400'}`}>
+                                {message}
+                            </p>
+                        )}
+
+                        <div className="mt-6 pt-4 border-t border-gray-700 text-center text-sm">
+                            <button 
+                                onClick={() => {setIsLoginMode(!isLoginMode); setMessage(''); setUserId(''); setPassword(''); SFX.play('click');}} 
+                                className={`text-sm underline hover:text-blue-400 transition-colors ${isShield ? 'text-blue-500' : 'text-indigo-400'}`}
+                            >
+                                {isLoginMode ? '没有账号？去注册' : '已有账号？去登录'}
+                            </button>
+                            <p className="text-xs opacity-50 mt-2">数据存储在您的浏览器本地缓存中。</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+
+        // --- 模块组件 ---
+
+        // 1. 天气组件 (增强全球覆盖率 & 报告时区)
+        const WeatherWidget = ({ theme, onTimezoneChange }) => {
+            const [city, setCity] = useState('');
+            const [weather, setWeather] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState(null);
+            const [isOpen, setIsOpen] = useState(false);
+
+            // 天气图标映射 (简化版)
+            const getIcon = (code) => {
+                if (code <= 1) return "sun";
+                if (code <= 3) return "cloud";
+                if (code <= 65) return "cloud-rain";
+                if (code <= 75) return "snowflake";
+                return "cloud-lightning";
+            };
+            
+            // 使用 Nominatim 进行地理编码以提高全球覆盖率
+            const handleSearch = async (e) => {
+                e.preventDefault();
+                if(!city) return;
+                setLoading(true); setError(null); setWeather(null); // 搜索时，清除错误和旧天气
+                try {
+                    // 1. 地理编码 (使用 Nominatim 开放 API)
+                    const geoUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(city)}&format=json&limit=1&accept-language=zh-CN`;
+                    const geoRes = await fetch(geoUrl, {
+                        headers: { 'User-Agent': 'LifeOS-App/1.0' }
+                    });
+                    const geoData = await geoRes.json();
+                    
+                    // 严格检查地理编码结果
+                    if(!geoData || geoData.length === 0) throw new Error("GEO_FAILED"); 
+                    
+                    const { lat, lon, display_name } = geoData[0];
+                    
+                    // 2. 获取天气 (使用 Open-Meteo)
+                    const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`);
+                    const wData = await wRes.json();
+                    
+                    // 严格检查天气数据
+                    if(!wData.current_weather) throw new Error("WEATHER_FAILED"); 
+
+                    // 3. 更新时区和天气
+                    onTimezoneChange(wData.timezone); // <-- 报告新的时区给App组件
+
+                    setWeather({ 
+                        ...wData.current_weather, 
+                        name: city.split(',')[0].trim(), 
+                        full_name: display_name 
+                    });
+                    setIsOpen(false);
+                } catch(err) {
+                    console.error("Weather Fetch Error:", err);
+                    setWeather(null); // 错误发生时，确保清空天气显示
+                    
+                    // 根据自定义错误信息给出提示
+                    if (err.message === "GEO_FAILED") {
+                        setError("❌ 未找到该地点。请检查城市名称拼写或使用更精确的名称。");
+                    } else if (err.message === "WEATHER_FAILED") {
+                        setError("⚠️ 找到坐标但无法获取实时天气数据。请重试。");
+                    } else {
+                        setError("查询失败，可能是网络问题。");
+                    }
+                } finally {
+                    setLoading(false);
+                    SFX.play('click');
+                }
+            };
+
+            return (
+                <div className="relative z-50">
+                     <button onClick={() => setIsOpen(!isOpen)} className="btn-secondary px-3 py-2 text-sm rounded-full flex items-center gap-2 transition-all hover:ring-2 hover:ring-blue-500/50">
+                        {loading ? (
+                            <Icon name="loader-circle" className="w-5 h-5 animate-spin text-yellow-400" />
+                        ) : weather ? (
+                            <>
+                                <Icon name={getIcon(weather.weathercode)} className="w-5 h-5 text-yellow-400" />
+                                <span>{weather.name} {Math.round(weather.temperature)}°C</span>
+                            </>
+                        ) : (
+                            <>
+                                <Icon name="globe" className="w-4 h-4" /> <span>全球定位</span>
+                            </>
+                        )}
+                     </button>
+                     
+                     {isOpen && (
+                         <div className="absolute top-full mt-2 left-0 w-72 card p-4 z-50 rounded-xl animate-[slide-up_0.2s]">
+                             <form onSubmit={handleSearch} className="flex gap-2">
+                                 <input 
+                                    type="text" 
+                                    value={city} 
+                                    onChange={e => {setCity(e.target.value); setError(null);}} // 清除输入时的错误提示
+                                    placeholder="输入城市名 (如: 上海)"
+                                    className="input w-full p-2 text-sm rounded-lg"
+                                    autoFocus
+                                 />
+                                 <button type="submit" className="btn-primary px-3 rounded-lg" disabled={loading}>
+                                     <Icon name="search" className="w-4 h-4" />
+                                 </button>
+                             </form>
+                             {loading && <div className="text-xs mt-2 opacity-70 flex items-center gap-1"><Icon name="loader-circle" className="w-3 h-3 animate-spin"/> 正在扫描全球数据...</div>}
+                             {/* 显示更清晰的错误提示 */}
+                             {error && <div className="text-xs mt-2 text-red-400 font-bold">{error}</div>} 
+                             {weather && !loading && (
+                                <div className="mt-3 pt-3 border-t border-gray-700">
+                                    <p className="text-xs opacity-60 break-words">基于: {weather.full_name}</p>
+                                </div>
+                             )}
+                         </div>
+                     )}
+                </div>
+            );
+        };
+
+        // 2. 饮食记录 (带时间差)
+        const FastingCard = ({ history, onLog, theme }) => {
+            const today = new Date().toISOString().split('T')[0];
+            const logs = history[today] || [];
+            
+            const isShield = theme === 'shield';
+
+            const getDuration = (curr, prev) => {
+                if(!prev) return "";
+                const [h1, m1] = curr.time.split(':').map(Number);
+                const [h2, m2] = prev.time.split(':').map(Number);
+                const date1 = new Date(); date1.setHours(h1, m1, 0);
+                const date2 = new Date(); date2.setHours(h2, m2, 0);
+
+                // 处理跨午夜的情况
+                if(date1 < date2) date1.setDate(date1.getDate() + 1);
+
+                const diff_ms = date1 - date2;
+                const hours = Math.floor(diff_ms / (1000 * 60 * 60));
+                const mins = Math.floor((diff_ms % (1000 * 60 * 60)) / (1000 * 60));
+                
+                return `${hours}小时 ${mins}分`;
+            };
+
+            return (
+                <div className="card p-5 h-full flex flex-col rounded-xl">
+                    <div className={`flex justify-between items-center mb-4 pb-2 border-b ${isShield ? 'border-blue-600' : 'border-gray-700'}`}>
+                        <h3 className="font-bold flex items-center gap-2"><Icon name="clock" className="w-5 h-5 text-green-400"/> 8+16 饮食日志</h3>
+                    </div>
+                    <div className="flex-grow overflow-y-auto max-h-40 space-y-3 pr-1">
+                        {logs.length === 0 && <div className="text-center text-xs opacity-50 py-4">今日暂无记录</div>}
+                        {logs.map((log, i) => (
+                            <div key={i}>
+                                <div className={`flex justify-between items-center p-3 rounded-lg font-mono text-sm ${log.type==='fast'?'bg-red-500/10 text-red-400 border border-red-500/20':'bg-green-500/10 text-green-400 border border-green-500/20'}`}>
+                                    <span className="font-bold">{log.time}</span>
+                                    <span>{log.type==='fast' ? '🚫 开始断食' : '🍏 开始进食'}</span>
+                                </div>
+                                {i > 0 && (
+                                    <div className="text-[11px] text-center opacity-70 my-1 font-tech italic">
+                                        时差: {getDuration(log, logs[i-1])}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                        <button onClick={() => onLog('fast')} className="btn-secondary py-2 text-xs rounded-lg hover:border-red-500 hover:text-red-400">记录断食</button>
+                        <button onClick={() => onLog('eat')} className="btn-secondary py-2 text-xs rounded-lg hover:border-green-500 hover:text-green-400">记录进食</button>
+                    </div>
+                </div>
+            );
+        };
+
+        // 3. 词汇矩阵 (含复习与发音)
+        const VocabCard = ({ learned, onLearn, theme }) => {
+            const [todayWords, setTodayWords] = useState([]);
+            const [mode, setMode] = useState('learn'); // learn | review
+            const [reviewWord, setReviewWord] = useState(null);
+            const [showReview, setShowReview] = useState(false);
+            
+            const isShield = theme === 'shield';
+
+            // 初始化每日单词
+            useEffect(() => {
+                const today = new Date().toDateString();
+                const storedDate = localStorage.getItem('vocab_date');
+                const storedWords = JSON.parse(localStorage.getItem('vocab_today') || '[]');
+
+                if (storedDate === today && storedWords.length > 0) {
+                    setTodayWords(storedWords);
+                } else {
+                    const unlearned = VOCAB_DATA.filter(w => !learned.includes(w.word));
+                    const newBatch = unlearned.slice(0, 5);
+                    localStorage.setItem('vocab_date', today);
+                    localStorage.setItem('vocab_today', JSON.stringify(newBatch));
+                    setTodayWords(newBatch);
+                }
+            }, [learned]);
+
+            const startReview = () => {
+                setMode('review');
+                const pool = VOCAB_DATA.filter(w => learned.includes(w.word));
+                if(pool.length === 0) { setMode('learn'); return; }
+                setReviewWord(pool[Math.floor(Math.random() * pool.length)]);
+                setShowReview(false);
+            };
+
+            return (
+                <div className="card p-5 md:col-span-2 flex flex-col h-full rounded-xl">
+                    <div className={`flex justify-between items-center mb-4 pb-2 border-b ${isShield ? 'border-blue-600' : 'border-gray-700'}`}>
+                        <h3 className="font-bold flex items-center gap-2"><Icon name="brain-circuit" className="w-5 h-5 text-pink-400"/> 词汇矩阵</h3>
+                        <div className="flex gap-2">
+                            <button onClick={() => setMode('learn')} className={`text-xs px-3 py-1 rounded-full ${mode==='learn'?'btn-primary':'btn-secondary'}`}>新学</button>
+                            <button onClick={() => {startReview(); SFX.play('click')}} className={`text-xs px-3 py-1 rounded-full ${mode==='review'?'btn-primary':'btn-secondary'}`}>复习</button>
+                        </div>
+                    </div>
+
+                    {mode === 'learn' ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto max-h-80 pr-1">
+                            {todayWords.map((w, i) => {
+                                const isLearned = learned.includes(w.word);
+                                return (
+                                    <div key={i} className={`p-3 rounded-lg border transition-all ${isLearned ? 'opacity-50 border-transparent bg-black/20' : 'border-gray-600 hover:border-blue-400 bg-white/5'}`}>
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <div className="font-bold text-lg flex items-center gap-2">
+                                                    {w.word}
+                                                    {/* 整词发音按钮 - 使用 volume-2 图标 */}
+                                                    <button onClick={() => speak(w.word, 'en-US', 0.7)} title="整词发音 (慢速)" className="opacity-70 hover:opacity-100 p-1 rounded-full hover:bg-pink-500/20"><Icon name="volume-2" className="w-4 h-4 text-pink-400"/></button>
+                                                </div>
+                                                <div className="text-xs font-mono opacity-70 mb-1">{w.ipa} | {w.type}</div>
+                                                <div className="text-sm mb-2 text-blue-300">{w.mean}</div>
+                                            </div>
+                                            {!isLearned ? (
+                                                <button onClick={() => onLearn(w.word)} className="btn-secondary text-[10px] px-2 py-1 rounded-full hover:bg-green-500/20 hover:text-green-400 hover:border-green-500">掌握</button>
+                                            ) : <Icon name="check" className="w-5 h-5 text-green-500"/>}
+                                        </div>
+                                        {/* 修复：例句发音按钮和例句重叠问题，使用 flex 布局，并使用 volume-2 区分发音 */}
+                                        <div className="mt-2 pt-2 border-t border-gray-700 text-xs italic">
+                                            <div className="flex justify-between items-start">
+                                                <span className="opacity-70 pr-2">"{w.sentence}"</span>
+                                                <div className="flex-shrink-0 flex gap-1.5 ml-2">
+                                                    {/* TTS 美音慢速 */}
+                                                    <button 
+                                                        onClick={() => speak(w.sentence, 'en-US', 0.8)} 
+                                                        title="美音 (慢速)" 
+                                                        className="p-1 rounded-full hover:bg-yellow-500/30 transition-colors"
+                                                    >
+                                                        <Icon name="volume-2" className="w-3 h-3 text-yellow-400" />
+                                                    </button>
+                                                    {/* TTS 英音常速 */}
+                                                    <button 
+                                                        onClick={() => speak(w.sentence, 'en-GB', 1.0)} 
+                                                        title="英音 (常速)" 
+                                                        className="p-1 rounded-full hover:bg-cyan-500/30 transition-colors"
+                                                    >
+                                                        <Icon name="volume-2" className="w-3 h-3 text-cyan-400" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    ) : (
+                        <div className="flex-grow flex flex-col items-center justify-center text-center p-6 border border-dashed border-gray-700 rounded-xl">
+                            {reviewWord ? (
+                                <>
+                                    <div className="text-xs opacity-50 mb-2 font-tech">RANDOM REVIEW MODULE</div>
+                                    <h2 className={`text-4xl font-extrabold mb-8 ${isShield ? 'text-blue-300' : 'text-indigo-400'}`}>{reviewWord.word}</h2>
+                                    {!showReview ? (
+                                        <button onClick={() => setShowReview(true)} className="btn-primary px-10 py-3 rounded-full text-base">显示释义</button>
+                                    ) : (
+                                        <div className="animate-[slide-up_0.3s] pt-4">
+                                            <div className="text-sm font-mono mb-2">{reviewWord.ipa}</div>
+                                            <div className="text-xl mb-6 text-yellow-400">{reviewWord.mean}</div>
+                                            <div className="flex gap-4 justify-center">
+                                                <button onClick={() => {SFX.play('click'); startReview()}} className="btn-secondary px-4 py-2 text-red-400 border-red-500/50 rounded-lg">模糊 (Retry)</button>
+                                                <button onClick={() => {SFX.play('success'); startReview()}} className="btn-secondary px-4 py-2 text-green-400 border-green-500/50 rounded-lg">记得 (Success)</button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            ) : (
+                                <div className="text-center text-sm opacity-60">
+                                    <Icon name="infinity" className="w-6 h-6 mx-auto mb-2 text-pink-400"/>
+                                    请先通过学习模式掌握一些词汇后，才能进行复习。
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 4. 习惯打卡 (新增等级奖励模块)
+        const HabitCard = ({ habits, onToggle, onAdd, onDelete, theme, totalCheckins, currentLevel, nextLevel, progress }) => {
+            const today = new Date().toISOString().split('T')[0];
+            const [isAdding, setIsAdding] = useState(false);
+            const [newName, setNewName] = useState('');
+            
+            const isShield = theme === 'shield';
+
+            const handleAdd = (e) => {
+                e.preventDefault();
+                if(newName.trim()) {
+                    onAdd(newName);
+                    setNewName('');
+                    setIsAdding(false);
+                }
+            };
+
+            return (
+                <div className="card p-5 h-full flex flex-col rounded-xl">
+                    <div className={`flex justify-between items-center mb-4 pb-2 border-b ${isShield ? 'border-blue-600' : 'border-gray-700'}`}>
+                        <h3 className="font-bold flex items-center gap-2"><Icon name="activity" className="w-5 h-5 text-cyan-400"/> 每日任务</h3>
+                        <button onClick={() => setIsAdding(!isAdding)} className="btn-secondary px-2 py-1 text-xs flex items-center gap-1 rounded-full">
+                             {isAdding ? <Icon name="x" className="w-4 h-4"/> : <Icon name="plus" className="w-4 h-4"/>}
+                        </button>
+                    </div>
+
+                    {/* NEW: Level/Reward Module - 等级奖励模块 */}
+                    <div className={`p-3 rounded-xl mb-4 ${isShield ? 'bg-blue-900/20 border border-blue-700/50' : 'bg-indigo-900/30'}`}>
+                        <div className="flex justify-between items-center text-xs opacity-80 mb-1">
+                            <span className="font-bold text-yellow-300">
+                                Lv.{currentLevel.level} {currentLevel.name}
+                            </span>
+                            <span className="font-tech">
+                                总打卡: {totalCheckins} 次
+                            </span>
+                        </div>
+                        <div className="w-full bg-gray-700/50 rounded-full h-2.5">
+                            <div 
+                                className={`h-2.5 rounded-full transition-all duration-500 ${nextLevel ? 'bg-green-500' : 'bg-yellow-500'}`} 
+                                style={{ width: `${progress}%` }}
+                            ></div>
+                        </div>
+                        <div className="text-[10px] mt-1 opacity-70">
+                            {nextLevel ? (
+                                `距离 Lv.${nextLevel.level} (${nextLevel.name}) 还有 ${nextLevel.threshold - totalCheckins} 次打卡`
+                            ) : (
+                                '恭喜！已达到最高等级。'
+                            )}
+                        </div>
+                    </div>
+                    
+                    {isAdding && (
+                        <form onSubmit={handleAdd} className="mb-4 flex gap-2 animate-[slide-up_0.2s]">
+                            <input type="text" value={newName} onChange={e => setNewName(e.target.value)} className="input w-full p-2 text-sm px-3 rounded-lg" placeholder="任务名称 (如: 冥想 10 分钟)..." autoFocus />
+                            <button type="submit" className="btn-primary px-3 text-xs rounded-lg">添加</button>
+                        </form>
+                    )}
+
+                    <div className="flex-grow overflow-y-auto max-h-96 space-y-3 pr-1">
+                        {habits.map(h => {
+                            const isDone = h.history && h.history[today];
+                            return (
+                                <div key={h.id} className={`flex justify-between items-center p-3 rounded-xl transition-all cursor-pointer select-none ${isDone ? 'bg-green-600/20 border border-green-500/50 shadow-md' : 'bg-white/5 border border-transparent hover:bg-white/10'}`}
+                                     onClick={() => onToggle(h.id)}>
+                                    <div className="flex items-center gap-3">
+                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 transition-all ${isDone ? 'bg-green-500 border-green-500 text-black' : 'border-gray-500 hover:border-cyan-400'}`}>
+                                            {isDone ? <Icon name="check" className="w-4 h-4" /> : <Icon name="circle" className="w-3 h-3 opacity-0" />}
+                                        </div>
+                                        <div>
+                                            <div className="text-sm font-bold">{h.name}</div>
+                                            <div className="text-[10px] opacity-70 font-mono">连胜: {h.streak} 天</div>
+                                        </div>
+                                    </div>
+                                    <button onClick={(e) => {e.stopPropagation(); onDelete(h.id)}} className="opacity-30 hover:opacity-100 text-red-400 transition-opacity"><Icon name="trash-2" className="w-4 h-4"/></button>
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+            );
+        };
+        
+        // --- 教程界面组件 (新增折叠内容) ---
+        const TutorialScreen = ({ setView, theme }) => {
+            const isShield = theme === 'shield';
+            const [copyMessage, setCopyMessage] = useState(null);
+            
+            const handleCopy = () => {
+                SFX.play('click');
+                setCopyMessage({ type: 'info', text: '正在复制完整代码，请稍候...' });
+                
+                // 使用上面定义的全局工具函数
+                copyHtmlSource(
+                    () => {
+                        setCopyMessage({ type: 'success', text: '✅ 完整代码已复制到剪贴板！请前往 GitHub 创建 index.html 文件并粘贴。' });
+                        setTimeout(() => setCopyMessage(null), 5000);
+                    },
+                    () => {
+                        setCopyMessage({ type: 'error', text: '❌ 复制失败。请手动复制编辑区内的所有代码内容。' });
+                        setTimeout(() => setCopyMessage(null), 7000);
+                    }
+                );
+            };
+
+            return (
+                <div className={`container mx-auto max-w-4xl p-6 md:p-10 min-h-[calc(100vh-8rem)] ${isShield ? 'card' : 'bg-slate-800/50 border border-slate-700/50 rounded-xl'}`}>
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 pb-4 border-b border-gray-600">
+                        <h2 className="text-3xl font-bold flex items-center gap-3 mb-4 sm:mb-0">
+                            <Icon name="book-open" className="w-8 h-8 text-yellow-400"/> LifeOS 部署与同步指南
+                        </h2>
+                        <button onClick={() => setView('main')} className="btn-secondary px-4 py-2 text-sm rounded-full flex items-center gap-2 hover:bg-red-500/20">
+                            <Icon name="x" className="w-4 h-4"/> 返回主控台
+                        </button>
+                    </div>
+
+                    {/* NEW: GitHub 同步按钮 */}
+                    <div className="mb-6 p-4 rounded-xl transition-all border border-blue-500/50 bg-blue-900/20">
+                        <h3 className="text-xl font-bold mb-3 text-blue-300 flex items-center gap-2">
+                             <Icon name="github" className="w-6 h-6"/> GitHub 代码同步
+                        </h3>
+                        <p className="text-sm opacity-70 mb-4">
+                            要将您当前编辑的最新代码版本部署到云端或 GitHub，请使用下面的按钮。
+                        </p>
+                        
+                        {copyMessage && (
+                            <div className={`p-3 rounded-lg text-sm mb-3 ${
+                                copyMessage.type === 'success' ? 'bg-green-500/20 text-green-300' : 
+                                copyMessage.type === 'error' ? 'bg-red-500/20 text-red-300' : 
+                                'bg-blue-500/20 text-blue-300'
+                            }`}>
+                                {copyMessage.text}
+                            </div>
+                        )}
+
+                        <button 
+                            onClick={handleCopy} 
+                            className="btn-primary w-full px-5 py-3 text-base rounded-lg flex items-center justify-center gap-3 animate-[pulse-soft_2s_infinite]"
+                        >
+                            <Icon name="clipboard-check" className="w-5 h-5"/>
+                            一键复制完整代码 (手动同步)
+                        </button>
+                    </div>
+                    
+                    <div className="space-y-6 text-gray-300">
+                        
+                        <CollapsibleSection title="为什么我的数据无法跨设备同步？ (本地存储原理)" theme={theme}>
+                            <p className="mb-3">
+                                您当前使用的 LifeOS 版本是一个**纯前端应用**，它将所有数据（任务、词汇、日志等）安全地存储在您浏览器/设备的 **本地存储 (localStorage)** 中。
+                            </p>
+                            <ul className="list-disc list-inside space-y-2 pl-4">
+                                <li><strong>优点：：</strong> 快速、安全（数据不出您的设备）。</li>
+                                <li><strong>缺点：：</strong> 换设备、换浏览器、或清除缓存，数据将**无法访问或丢失**。</li>
+                            </ul>
+                        </CollapsibleSection>
+
+                        {/* 重点确认：本地离线使用教程，明确指导用户使用复制按钮 */}
+                        <CollapsibleSection title="部署方案 A: 本地离线使用教程 (无需网络)" theme={theme}>
+                            <p className="mb-3 font-bold text-yellow-300">
+                                本方案适用于只想在单台电脑上使用，且不需要数据同步的用户。
+                            </p>
+                            <ol className="list-decimal list-inside space-y-2 pl-4 text-sm">
+                                <li>
+                                    <strong>获取代码：</strong> 
+                                    点击页面顶部的 **“一键复制完整代码”** 按钮，将所有源代码复制到剪贴板。
+                                </li>
+                                <li>
+                                    <strong>保存文件：</strong> 
+                                    在您的电脑上新建一个文本文件，将代码粘贴进去，然后将文件另存为 **`index.html`**。
+                                </li>
+                                <li>
+                                    <strong>运行应用：：</strong> 
+                                    直接双击您保存的 `index.html` 文件。它将在您的默认浏览器中打开，LifeOS 即可离线运行。
+                                </li>
+                                <li>
+                                    <strong>备份建议：：</strong> 
+                                    请定期备份这个 `index.html` 文件，因为您所有的数据都绑定在您本地浏览器的缓存中。
+                                </li>
+                            </ol>
+                        </CollapsibleSection>
+
+                        <CollapsibleSection title="部署方案 B: 云端同步部署教程 (实现跨设备登录)" theme={theme}>
+                            <p className="mb-3 font-bold text-green-300">
+                                本方案的目标是：将应用和数据部署到云端，实现多设备登录实时同步。
+                            </p>
+                            
+                            <h4 className="font-bold mt-4 text-blue-300">步骤 1: 准备云数据库 (需技术支持)</h4>
+                            <p className="text-sm border-l border-gray-700 pl-3 italic">
+                                真正的跨设备同步必须依赖云数据库（如 Firebase Firestore）。您当前的代码需要经过修改，将 `localStorage` 替换为云数据库 API。
+                                如果您在 Canvas 平台使用，请联系管理员为您提供云数据库支持。
+                            </p>
+                            
+                            <h4 className="font-bold mt-4 text-blue-300">步骤 2: 代码托管到 GitHub (免费)</h4>
+                            <ol className="list-decimal list-inside space-y-2 pl-4 text-sm">
+                                <li><strong>复制代码：：</strong> 点击上方的 **“一键复制完整代码”** 按钮。</li>
+                                <li><strong>注册 GitHub：：</strong> 访问 GitHub 网站并注册账号。</li>
+                                <li><strong>创建仓库：：</strong> 新建一个公开的仓库 (Repository)，例如命名为 `lifeos-system`。</li>
+                                <li><strong>上传文件：：</strong> 在仓库中创建 `index.html` 文件，将剪贴板中的代码内容粘贴进去并保存。</li>
+                            </ol>
+
+                            <h4 className="font-bold mt-4 text-blue-300">步骤 3: 部署到静态托管平台 (免费且简单)</h4>
+                            <p className="text-sm mt-2">
+                                以下平台可在中国使用，并且对于纯 HTML 应用提供免费、简单的托管服务。
+                            </p>
+                            
+                            <p className="font-semibold mt-3">选项 I: Vercel (推荐)</p>
+                            <ol className="list-decimal list-inside space-y-2 pl-4 text-xs">
+                                <li><strong>登录 Vercel：：</strong> 访问 Vercel 官网，选择使用 GitHub 账号登录。</li>
+                                <li><strong>导入项目：：</strong> 点击 "New Project"，选择您刚创建的 `lifeos-system` GitHub 仓库。</li>
+                                <li><strong>部署：：</strong> 保持所有设置默认（框架选择 None），点击 Deploy。Vercel 会自动为您生成一个全球可访问的链接。</li>
+                            </ol>
+
+                            <p className="font-semibold mt-3">选项 II: Netlify</p>
+                            <ol className="list-decimal list-inside space-y-2 pl-4 text-xs">
+                                <li><strong>登录 Netlify：：</strong> 访问 Netlify 官网，使用 GitHub 账号登录。</li>
+                                <li><strong>创建站点：：</strong> 选择 "Add new site" -> "Import an existing project"。</li>
+                                <li><strong>连接 GitHub：：</strong> 找到 `lifeos-system` 仓库并连接。</li>
+                                <li><strong>部署：：</strong> 点击 Deploy site。您将获得一个永久的同步链接。</li>
+                            </ol>
+
+                            <h4 className="font-bold mt-4 text-blue-300">步骤 4: 跨设备登录</h4>
+                            <p className="text-sm mt-2">
+                                在任何设备上，只需访问 Vercel 或 Netlify 为您生成的链接，然后使用您在系统内注册的“特工 ID”和“口令”登录即可实现数据同步。
+                            </p>
+
+                        </CollapsibleSection>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- 主程序 ---
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [theme, setTheme] = useState('future'); // future | shield
+            const [currentTime, setCurrentTime] = useState(new Date());
+            const [confirmAction, setConfirmAction] = useState(null); 
+            const [view, setView] = useState('main'); // main | tutorial 
+            
+            // NEW: 存储天气组件报告的时区，默认为客户端本地时区
+            const [weatherTimezone, setWeatherTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone); 
+            
+            // 数据状态
+            const [data, setData] = useState({ 
+                habits: [], 
+                fastingHistory: {}, 
+                learnedWords: [], 
+                memos: [] 
+            });
+
+            // 时钟 (根据 weatherTimezone 状态更新)
+            useEffect(() => {
+                const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // 自动登录检查
+            useEffect(() => {
+                const u = DB.get('current_user');
+                if(u) loadUser(u.id);
+            }, []);
+
+            const loadUser = (uid) => {
+                setUser({ id: uid });
+                const userData = DB.getUserData(uid);
+                // 确保数据结构完整
+                setData({
+                    habits: userData.habits || [{ id: 1, name: "核心力量训练", streak: 0, history: {} }],
+                    fastingHistory: userData.fastingHistory || {},
+                    learnedWords: userData.learnedWords || [],
+                    memos: userData.memos || []
+                });
+                if(userData.theme) setTheme(userData.theme);
+                if(userData.timezone) setWeatherTimezone(userData.timezone); // 加载保存的时区
+            };
+
+            const saveData = (key, val) => {
+                const newData = { ...data, [key]: val };
+                setData(newData);
+                if(user) {
+                    DB.saveUserData(user.id, key, val);
+                }
+            };
+            
+            const handleTimezoneChange = (newTimezone) => {
+                setWeatherTimezone(newTimezone);
+                if(user) {
+                    DB.saveUserData(user.id, 'timezone', newTimezone); // 保存时区到用户数据
+                }
+            };
+
+            // 业务逻辑 (略)
+
+            const toggleHabit = (id) => {
+                const today = new Date().toISOString().split('T')[0];
+                const newHabits = data.habits.map(h => {
+                    if(h.id !== id) return h;
+                    const history = { ...h.history };
+                    let streak = h.streak || 0;
+                    if(history[today]) {
+                        delete history[today];
+                        streak = Math.max(0, streak - 1); 
+                    } else {
+                        history[today] = true;
+                        streak++; 
+                        SFX.play('success');
+                    }
+                    return { ...h, history, streak };
+                });
+                saveData('habits', newHabits);
+            };
+
+            const addHabit = (name) => {
+                const newHabit = { id: Date.now(), name, streak: 0, history: {} };
+                saveData('habits', [...data.habits, newHabit]);
+                SFX.play('click');
+            };
+            
+            const deleteHabit = (id) => {
+                setConfirmAction({ id: id, type: 'delete_habit' });
+            };
+
+            const executeDeleteHabit = () => {
+                if (!confirmAction || confirmAction.type !== 'delete_habit') return;
+
+                const idToDelete = confirmAction.id;
+                saveData('habits', data.habits.filter(h => h.id !== idToDelete));
+                setConfirmAction(null); 
+                SFX.play('success');
+            };
+
+
+            const logFasting = (type) => {
+                const today = new Date().toISOString().split('T')[0];
+                // 获取当前时间，但要转换为 HH:MM 格式，不依赖时区
+                const time = new Date().toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12: false}).replace(/\s/g, ''); 
+                const todayLogs = data.fastingHistory[today] || [];
+                saveData('fastingHistory', { ...data.fastingHistory, [today]: [...todayLogs, { type, time }] });
+                SFX.play('click');
+            };
+
+            const learnWord = (word) => {
+                if (!data.learnedWords.includes(word)) {
+                    saveData('learnedWords', [...data.learnedWords, word]);
+                    SFX.play('success');
+                }
+            };
+
+            const toggleTheme = () => {
+                const newTheme = theme === 'future' ? 'shield' : 'future';
+                setTheme(newTheme);
+                if(user) DB.saveUserData(user.id, 'theme', newTheme);
+                SFX.play('click');
+            };
+            
+            // --- 等级奖励计算 ---
+            const totalCheckins = data.habits.reduce((sum, h) => {
+                return sum + (h.history ? Object.keys(h.history).length : 0);
+            }, 0);
+
+            const LEVELS = [
+                { level: 1, name: "萌新", threshold: 3 }, // 降低门槛
+                { level: 2, name: "新手", threshold: 10 },
+                { level: 3, name: "勤奋者", threshold: 25 },
+                { level: 4, name: "自律者", threshold: 50 },
+                { level: 5, name: "架构师", threshold: 100 },
+                { level: 6, name: "进化者", threshold: 200 },
+            ];
+
+            // 查找当前等级
+            const currentLevelData = LEVELS.slice().reverse().find(lvl => totalCheckins >= lvl.threshold) || { level: 0, name: "初始化", threshold: 0 };
+            // 查找下一个等级
+            const nextLevelData = LEVELS.find(lvl => totalCheckins < lvl.threshold);
+
+            let progress = 0;
+            if (nextLevelData) {
+                const prevThreshold = currentLevelData.threshold;
+                const nextThreshold = nextLevelData.threshold;
+                const range = nextThreshold - prevThreshold;
+                const progressInLevel = totalCheckins - prevThreshold;
+                progress = Math.min(100, (progressInLevel / range) * 100);
+            } else {
+                progress = 100; // Max level reached
+            }
+
+            // 格式化日期和时间（使用天气时区）
+            const formattedDate = currentTime.toLocaleDateString('zh-CN', { timeZone: weatherTimezone });
+            const formattedTime = currentTime.toLocaleTimeString('zh-CN', { timeZone: weatherTimezone });
+
+
+            // --- 登录界面条件渲染 ---
+            if (!user) {
+                // 现在 LoginScreen 已经定义在上面，所以不会报错
+                return <LoginScreen loadUser={loadUser} theme={theme} />;
+            }
+            
+            const isShield = theme === 'shield';
+            
+            // --- 教程界面条件渲染 ---
+            if (view === 'tutorial') {
+                return (
+                    <div className={`min-h-screen transition-all duration-500 ${isShield ? 'theme-shield' : 'theme-future'} p-4`}>
+                        <TutorialScreen setView={setView} theme={theme} />
+                        <ConfirmModal 
+                            action={confirmAction}
+                            onConfirm={executeDeleteHabit}
+                            onCancel={() => setConfirmAction(null)}
+                        />
+                    </div>
+                );
+            }
+
+            // --- 主界面 ---
+            return (
+                <div className={`min-h-screen transition-all duration-500 ${isShield ? 'theme-shield' : 'theme-future'} p-4`}>
+                    {/* 顶部导航 */}
+                    <header className="py-4 flex justify-between items-center container mx-auto max-w-6xl">
+                        <div className="flex items-center gap-4">
+                            {isShield ? (
+                                <Icon name="shield-half" className="w-10 h-10 text-blue-400 animate-[spin-slow_10s_linear_infinite]" />
+                            ) : <Icon name="layout-grid" className="w-8 h-8 text-indigo-400" />}
+                            
+                            <div>
+                                <h1 className={`text-2xl font-bold tracking-wider ${isShield ? 'font-tech uppercase' : 'highlight-text'}`}>
+                                    {isShield ? 'S.H.I.E.L.D. OS' : 'LifeOS System'}
+                                </h1>
+                                <div className="text-[10px] opacity-60 font-mono flex gap-2">
+                                    {/* 使用根据天气时区格式化的时间 */}
+                                    <span>{formattedDate}</span>
+                                    <span>{formattedTime}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                            <WeatherWidget theme={theme} onTimezoneChange={handleTimezoneChange} />
+                            
+                            <button onClick={() => setView('tutorial')} className="btn-secondary px-3 py-2 text-xs flex items-center gap-2 rounded-full transition-all hover:scale-105 hover:border-yellow-500">
+                                <Icon name="book-open" className="w-4 h-4 text-yellow-400" />
+                                部署教程
+                            </button>
+
+                            <button onClick={toggleTheme} className="btn-secondary px-3 py-2 text-xs flex items-center gap-2 rounded-full transition-all hover:scale-105">
+                                <Icon name={isShield ? "sun" : "shield"} className="w-4 h-4" />
+                                {isShield ? "未来风" : "神盾局"}
+                            </button>
+
+                            <div className={`flex items-center gap-2 text-xs opacity-80 border-l pl-4 ${isShield ? 'border-blue-700' : 'border-gray-600'}`}>
+                                <Icon name="user" className="w-4 h-4" />
+                                <span className="hidden sm:inline font-mono">{user.id}</span>
+                                <button onClick={() => {DB.set('current_user', null); setUser(null); SFX.play('click');}} className="hover:text-red-400 ml-2">退出</button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* 内容区域 */}
+                    <main className="container mx-auto px-0 pb-10 max-w-6xl grid grid-cols-1 md:grid-cols-3 gap-6 p-4">
+                        {/* 1. 习惯打卡 (单独一列) */}
+                        <div className="md:col-span-1 min-h-[400px]">
+                            <HabitCard 
+                                habits={data.habits} 
+                                onToggle={toggleHabit} 
+                                onAdd={addHabit} 
+                                onDelete={deleteHabit} 
+                                theme={theme}
+                                totalCheckins={totalCheckins}
+                                currentLevel={currentLevelData}
+                                nextLevel={nextLevelData}
+                                progress={progress}
+                            />
+                        </div>
+
+                        {/* 2. 词汇矩阵 (占据两列) */}
+                        <div className="md:col-span-2 min-h-[400px]">
+                            <VocabCard learned={data.learnedWords} onLearn={learnWord} theme={theme} />
+                        </div>
+                        
+                        {/* 3. 饮食记录 (放在最底部，响应式占据一列或三列) */}
+                        <div className="md:col-span-3 lg:col-span-1 min-h-[300px]">
+                           <FastingCard history={data.fastingHistory} onLog={logFasting} theme={theme} />
+                        </div>
+                        <div className="hidden lg:block lg:col-span-2 card p-6 rounded-xl min-h-[300px]">
+                            <h3 className="font-bold mb-4 flex items-center gap-2"><Icon name="database" className="w-5 h-5 text-yellow-400"/> 系统数据概览</h3>
+                            <div className="text-sm opacity-70">
+                                <p>当前特工ID: <span className="font-mono text-cyan-300">{user.id}</span></p>
+                                <p>学习词汇量: <span className="font-mono text-pink-300">{data.learnedWords.length} 词</span></p>
+                                <p>任务总数: <span className="font-mono text-green-300">{data.habits.length} 项</span></p>
+                                <p>总打卡次数: <span className="font-mono text-yellow-300">{totalCheckins} 次</span></p>
+                                <p className="mt-4 text-xs opacity-50">当前时区: <span className="font-mono">{weatherTimezone}</span></p>
+                                <p className="text-xs opacity-50">数据存储于本地缓存 (localStorage)。</p>
+                            </div>
+                        </div>
+
+                    </main>
+                    
+                    {/* 全局模态框 */}
+                    <ConfirmModal 
+                        action={confirmAction}
+                        onConfirm={executeDeleteHabit}
+                        onCancel={() => setConfirmAction(null)}
+                    />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
